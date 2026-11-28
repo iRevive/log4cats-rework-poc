@@ -147,4 +147,28 @@ final class OtelFactorySuite extends CatsEffectSuite {
     }
   }
 
+  test("OTel falls back to exact text for BigDecimal bodies and attributes") {
+    import org.typelevel.log4cats.experimental.Event
+    import org.typelevel.otel4s.AnyValue
+    import org.typelevel.otel4s.oteljava.AnyValueConverters._
+    import io.opentelemetry.api.common.AttributeKey
+    val decimal = BigDecimal(new java.math.BigDecimal("12345678901234567890.123456789012345678901234567890"))
+    LogsTestkit.inMemory[IO]().use { kit =>
+      for {
+        _ <- Otel.resource(kit.loggerProvider).use { factory =>
+          factory
+            .getLoggerFromName("exact")
+            .infoEvent(
+              Event.body(decimal).withField("decimal", decimal)
+            )
+        }
+        records <- kit.finishedLogs
+      } yield {
+        val event = records.head
+        assertEquals(event.getBodyValue.toScala, AnyValue.string(decimal.bigDecimal.toString))
+        assertEquals(event.getAttributes.get(AttributeKey.stringKey("decimal")), decimal.bigDecimal.toString)
+      }
+    }
+  }
+
 }

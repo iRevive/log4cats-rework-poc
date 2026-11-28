@@ -25,6 +25,7 @@ object ConsoleRenderer {
     case Value.Text(s)                                    => quote(s)
     case Value.Bool(b)                                    => b.toString
     case Value.Int64(n)                                   => n.toString
+    case Value.Decimal(n)                                 => n.bigDecimal.toString
     case Value.Float64(d) if d.isNaN                      => quote("NaN")
     case Value.Float64(d) if d == Double.PositiveInfinity => quote("Infinity")
     case Value.Float64(d) if d == Double.NegativeInfinity => quote("-Infinity")

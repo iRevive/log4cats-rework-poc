@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.encoding
 
+import java.util.UUID
+
 import scala.collection.immutable
 
 trait Encoder[-A] {
@@ -30,6 +32,12 @@ object Encoder {
   implicit val doubleEncoder: Encoder[Double] = new Encoder[Double] {
     def encode[V](value: Double)(out: ValueEncoding[V]): V = out.float64(value)
   }
+  implicit val bigDecimalEncoder: Encoder[BigDecimal] = new Encoder[BigDecimal] {
+    def encode[V](value: BigDecimal)(out: ValueEncoding[V]): V = out.decimal(value)
+  }
+  implicit val javaBigDecimalEncoder: Encoder[java.math.BigDecimal] =
+    bigDecimalEncoder.contramap(value => BigDecimal(value))
+  implicit val uuidEncoder: Encoder[UUID] = stringEncoder.contramap(_.toString)
   implicit val bytesEncoder: Encoder[Array[Byte]] = new Encoder[Array[Byte]] {
     def encode[V](value: Array[Byte])(out: ValueEncoding[V]): V = out.bytes(value)
   }

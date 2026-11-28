@@ -10,9 +10,10 @@ object JsonEncoding {
       require(value != null, "text cannot be null")
       Json.fromString(value)
     }
-    def boolean(value: Boolean): Json = Json.fromBoolean(value)
-    def int64(value: Long): Json      = Json.fromLong(value)
-    def float64(value: Double): Json  = Json.fromDoubleOrString(value)
+    def boolean(value: Boolean): Json    = Json.fromBoolean(value)
+    def int64(value: Long): Json         = Json.fromLong(value)
+    def float64(value: Double): Json     = Json.fromDoubleOrString(value)
+    def decimal(value: BigDecimal): Json = Json.fromBigDecimal(value)
     def bytes(value: Array[Byte]): Json = {
       require(value != null, "bytes cannot be null")
       Json.obj("$bytes" -> Json.fromString(java.util.Base64.getEncoder.encodeToString(value)))

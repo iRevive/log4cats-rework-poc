@@ -107,4 +107,9 @@ final class RuntimeSuite extends CatsEffectSuite {
     assert(rendered.contains("java.lang.IllegalStateException"))
     assert(rendered.contains("at org.typelevel.log4cats.experimental.RuntimeSuite"))
   }
+  test("console renders BigDecimal as an exact unquoted JSON number") {
+    val decimal = BigDecimal(new java.math.BigDecimal("12345678901234567890.123456789012345678901234567890"))
+    val value   = Fields(Field("decimal", decimal)).encode(ValueEncoding.value)
+    assertEquals(ConsoleRenderer.renderValue(value), "{\"decimal\":" + decimal.bigDecimal.toString + "}")
+  }
 }
