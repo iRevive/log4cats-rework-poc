@@ -5,6 +5,7 @@ integrations, plus an optional runtime for combining outputs and delivering reco
 
 `Logger` has one abstract method: `log(level, eventName, write)`. The `write` callback builds a record.
 Encoders convert domain values into each backend's representation without an intermediate value tree.
+`Encoder[A]` is invariant; use `contramap` to reuse an encoder for another type explicitly.
 
 ## Direct logging
 

@@ -2,7 +2,7 @@ package org.typelevel.log4cats.experimental.encoding
 
 import scala.collection.immutable
 
-trait Encoder[-A] {
+trait Encoder[A] {
   def encode[V](value: A)(target: ValueEncoding[V]): V
   final def contramap[B](f: B => A): Encoder[B] = new Encoder[B] {
     def encode[V](value: B)(target: ValueEncoding[V]): V = Encoder.this.encode(f(value))(target)
