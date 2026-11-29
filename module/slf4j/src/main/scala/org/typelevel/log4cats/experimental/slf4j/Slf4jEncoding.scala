@@ -10,9 +10,10 @@ object Slf4jEncoding {
       require(value != null, "text cannot be null")
       value
     }
-    def boolean(value: Boolean): AnyRef = java.lang.Boolean.valueOf(value)
-    def int64(value: Long): AnyRef      = java.lang.Long.valueOf(value)
-    def float64(value: Double): AnyRef  = java.lang.Double.valueOf(value)
+    def boolean(value: Boolean): AnyRef    = java.lang.Boolean.valueOf(value)
+    def int64(value: Long): AnyRef         = java.lang.Long.valueOf(value)
+    def float64(value: Double): AnyRef     = java.lang.Double.valueOf(value)
+    def decimal(value: BigDecimal): AnyRef = value.bigDecimal
     def bytes(value: Array[Byte]): AnyRef = {
       require(value != null, "bytes cannot be null")
       Collections.singletonMap[String, String]("$bytes", Base64.getEncoder.encodeToString(value))

@@ -165,6 +165,7 @@ final class OtelSuite extends CatsEffectSuite {
     case Value.Text(v)    => AnyValue.string(v)
     case Value.Bool(v)    => AnyValue.boolean(v)
     case Value.Int64(v)   => AnyValue.long(v)
+    case Value.Decimal(v) => AnyValue.string(v.bigDecimal.toString)
     case Value.Float64(v) => AnyValue.double(v)
     case Value.Bytes(v)   => AnyValue.bytes(v.toArray)
     case Value.Arr(v)     => AnyValue.seq(v.map(valueToAnyValue))

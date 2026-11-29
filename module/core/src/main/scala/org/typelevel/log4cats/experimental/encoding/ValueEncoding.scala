@@ -8,6 +8,7 @@ trait ValueEncoding[V] {
   def boolean(value: Boolean): V
   def int64(value: Long): V
   def float64(value: Double): V
+  def decimal(value: BigDecimal): V
   def bytes(value: Array[Byte]): V
   def obj(): ObjectBuilder[V]
   def array(): ArrayBuilder[V]
@@ -15,11 +16,12 @@ trait ValueEncoding[V] {
 
 object ValueEncoding {
   val value: ValueEncoding[Value] = new ValueEncoding[Value] {
-    def empty: Value               = Value.Empty
-    def text(v: String): Value     = { require(v != null, "text cannot be null"); Value.Text(v) }
-    def boolean(v: Boolean): Value = Value.Bool(v)
-    def int64(v: Long): Value      = Value.Int64(v)
-    def float64(v: Double): Value  = Value.Float64(v)
+    def empty: Value                  = Value.Empty
+    def text(v: String): Value        = { require(v != null, "text cannot be null"); Value.Text(v) }
+    def boolean(v: Boolean): Value    = Value.Bool(v)
+    def int64(v: Long): Value         = Value.Int64(v)
+    def float64(v: Double): Value     = Value.Float64(v)
+    def decimal(v: BigDecimal): Value = Value.Decimal(v)
     def bytes(v: Array[Byte]): Value = {
       require(v != null, "bytes cannot be null"); Value.Bytes(v.toVector)
     }

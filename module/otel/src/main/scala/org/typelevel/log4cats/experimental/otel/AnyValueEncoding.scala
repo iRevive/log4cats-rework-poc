@@ -9,9 +9,10 @@ object AnyValueEncoding {
     def text(value: String): AnyValue = {
       require(value != null, "text cannot be null"); AnyValue.string(value)
     }
-    def boolean(value: Boolean): AnyValue = AnyValue.boolean(value)
-    def int64(value: Long): AnyValue      = AnyValue.long(value)
-    def float64(value: Double): AnyValue  = AnyValue.double(value)
+    def boolean(value: Boolean): AnyValue    = AnyValue.boolean(value)
+    def int64(value: Long): AnyValue         = AnyValue.long(value)
+    def float64(value: Double): AnyValue     = AnyValue.double(value)
+    def decimal(value: BigDecimal): AnyValue = AnyValue.string(value.bigDecimal.toString)
     def bytes(value: Array[Byte]): AnyValue = {
       require(value != null, "bytes cannot be null"); AnyValue.bytes(value)
     }

@@ -417,4 +417,28 @@ final class Slf4jFactorySuite extends CatsEffectSuite {
     }
   }
 
+  test("SLF4J preserves BigDecimal bodies and native nested field values") {
+    recording.use { case (native, appender) =>
+      val decimal = BigDecimal(new java.math.BigDecimal("12345678901234567890.123456789012345678901234567890"))
+      Slf4j
+        .factory[IO](Slf4j.Config(native = native))
+        .getLoggerFromName("exact")
+        .infoEvent(
+          Event
+            .body(decimal)
+            .withField("decimal", decimal.bigDecimal)
+            .withField("nested", List(-decimal, decimal))
+        )
+        .map { _ =>
+          val event = appender.list.get(0)
+          assertEquals(event.getFormattedMessage, decimal.bigDecimal.toString)
+          val fields = event.getKeyValuePairs.asScala.map(kv => kv.key -> kv.value).toMap
+          assertEquals(fields("decimal"), decimal.bigDecimal)
+          assertEquals(
+            fields("nested").asInstanceOf[java.util.List[java.math.BigDecimal]].asScala.toVector,
+            Vector((-decimal).bigDecimal, decimal.bigDecimal)
+          )
+        }
+    }
+  }
 }

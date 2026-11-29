@@ -138,4 +138,17 @@ class CirceSuite extends CatsEffectSuite {
       }
       .map(_ => assertEquals(built, 0))
   }
+  test("JSON keeps BigDecimal as an exact number, including nested values and exponents") {
+    import org.typelevel.log4cats.experimental.encoding.Encoder
+    val decimal = BigDecimal(new java.math.BigDecimal("12345678901234567890.123456789012345678901234567890"))
+    val fields  = Fields(Field("decimal", decimal), Field("nested", List(decimal))).encode(out)
+    val cursor  = fields.hcursor
+    assertEquals(cursor.downField("decimal").focus.flatMap(_.asNumber).flatMap(_.toBigDecimal), Some(decimal))
+    assertEquals(cursor.downField("nested").downArray.focus.flatMap(_.asNumber).flatMap(_.toBigDecimal), Some(decimal))
+    assertEquals(
+      Encoder[BigDecimal].encode(BigDecimal("1E-1000"))(out).asNumber.flatMap(_.toBigDecimal),
+      Some(BigDecimal("1E-1000"))
+    )
+    assert(!fields.hcursor.downField("decimal").focus.get.isString)
+  }
 }
