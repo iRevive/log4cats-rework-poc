@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.internal
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.IO
 import cats.~>
 import munit.CatsEffectSuite
@@ -10,9 +12,10 @@ import org.typelevel.log4cats.experimental.{Event, Level, Logger, RecordWriter}
 final class FrontendSuite extends CatsEffectSuite {
   private type OptionF[A] = Option[A]
   test("Logger is a one-method SAM and a skipped callback stays lazy") {
-    var invoked            = 0
-    val logger: Logger[IO] = (_: Level, _: Option[String], _: RecordWriter => Unit) => IO.unit
-    val description        = logger.infoEvent { invoked += 1; Event.message("lazy") }
+    var invoked = 0
+    val logger: Logger[IO] =
+      (_: Level, _: LogOptions, _: RecordWriter => Unit) => IO.unit
+    val description = logger.infoEvent { invoked += 1; Event.message("lazy") }
     assertEquals(invoked, 0)
     description *> IO(assertEquals(invoked, 0))
   }
@@ -49,10 +52,10 @@ final class FrontendSuite extends CatsEffectSuite {
     val base: Logger[OptionF] = new Logger[OptionF] {
       def log(
           level: Level,
-          eventName: Option[String],
+          options: LogOptions,
           write: RecordWriter => Unit
       ): Option[Unit] = {
-        seen :+= ((level, eventName))
+        seen :+= ((level, options.eventName))
         Some(IO.unit)
       }
     }

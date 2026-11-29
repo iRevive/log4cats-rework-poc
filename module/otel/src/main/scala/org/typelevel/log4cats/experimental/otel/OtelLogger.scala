@@ -3,7 +3,7 @@ package org.typelevel.log4cats.experimental.otel
 import cats.effect.{Clock, Sync}
 import cats.syntax.all._
 import org.typelevel.log4cats.experimental.context.ContextSource
-import org.typelevel.log4cats.experimental.{Body, Fields, Level, Mdc, RecordWriter}
+import org.typelevel.log4cats.experimental.{Body, Fields, Level, LogOptions, Mdc, RecordWriter}
 import org.typelevel.log4cats.experimental.encoding.FieldSink
 import org.typelevel.log4cats.experimental.internal.AccumulatingRecordWriter
 import org.typelevel.otel4s.logs.{Logger, Severity}
@@ -18,7 +18,8 @@ private[experimental] final class OtelLogger[F[_], Ctx](
     F: Sync[F],
     clock: Clock[F]
 ) extends org.typelevel.log4cats.experimental.Logger[F] {
-  def log(level: Level, eventName: Option[String], write: RecordWriter => Unit): F[Unit] = F.defer {
+  def log(level: Level, options: LogOptions, write: RecordWriter => Unit): F[Unit] = F.defer {
+    val eventName = options.eventName
     for {
       timestamp <- clock.realTime
       ctx       <- currentContext

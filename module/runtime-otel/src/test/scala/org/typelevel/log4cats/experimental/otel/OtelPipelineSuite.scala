@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.otel
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{IO, Ref, Resource}
 import cats.syntax.all._
 import io.opentelemetry.api.common.{AttributeKey => JAttributeKey}
@@ -136,7 +138,7 @@ final class OtelPipelineSuite extends CatsEffectSuite {
         Pipeline.fromBackend[IO](OtelBackend.resource(kit.loggerProvider))
       Pipeline.runtimeResource(plan).use { runtime =>
         for {
-          delivery <- runtime.prepare(Scope("exception.snapshot"), Level.Error, None) { writer =>
+          delivery <- runtime.prepare(Scope("exception.snapshot"), Level.Error, LogOptions()) { writer =>
             writer.body("failed")
             writer.cause(error)
             writer.field("exception.type", "user-value")
@@ -223,7 +225,7 @@ final class OtelPipelineSuite extends CatsEffectSuite {
             .runtimeResource(plan, ContextSource.const[IO](LogContext(Mdc("id" -> "diagnostic"))))
             .use { runtime =>
               for {
-                prepared <- runtime.prepare(Scope("prepared"), Level.Info, None)(_.field("id", 42))
+                prepared <- runtime.prepare(Scope("prepared"), Level.Info, LogOptions())(_.field("id", 42))
                 _        <- prepared.deliver *> prepared.deliver
               } yield ()
             }

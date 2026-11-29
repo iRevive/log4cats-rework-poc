@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.otel
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{IO, Resource}
 import cats.syntax.all._
 import munit.CatsEffectSuite
@@ -73,7 +75,7 @@ final class OtelContractSuite extends CatsEffectSuite {
       val plan = Pipeline.fromBackend[IO](OtelBackend.resource(kit.loggerProvider))
       Pipeline.runtimeResource(plan).use { runtime =>
         for {
-          delivery <- runtime.prepare(Scope("all-values"), Level.Info, None) { writer =>
+          delivery <- runtime.prepare(Scope("all-values"), Level.Info, LogOptions()) { writer =>
             writer.body(())(encoder)
             writer.fields(Fields(Field("structured", ())(encoder), Field("empty", Option.empty[String])))
           }

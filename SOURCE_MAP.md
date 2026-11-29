@@ -41,9 +41,15 @@ the JVM. Dependencies are set in [build.sbt](build.sbt).
 | Context | [ContextSource](module/core/src/main/scala/org/typelevel/log4cats/experimental/context/ContextSource.scala), [LoggingContext](module/runtime/src/main/scala/org/typelevel/log4cats/experimental/context/LoggingContext.scala), [ScopedFields](module/runtime/src/main/scala/org/typelevel/log4cats/experimental/context/ScopedFields.scala) | Read and combine fields in core; scope fields with Local or IOLocal in runtime. |
 | Async delivery | [AsyncDeliveryQueue](module/runtime/src/main/scala/org/typelevel/log4cats/experimental/pipeline/internal/AsyncDeliveryQueue.scala) | Bounded admission, worker failure, flush barriers, and shutdown. |
 
-`Logger` has one abstract method, `log(level, eventName, write)`, so it can be implemented with a
+`Logger` has one abstract method, `log(level, options, write)`, so it can be implemented with a
 lambda (a single abstract method, or SAM). Helpers such as `info(message)`, `info(message, cause)`,
 `infoEvent(event)`, and `infoEvent(name)(event)` all call it. The other severities have the same helpers.
+
+`LogOptions` carries the event name and typed backend attachments before acceptance.
+SLF4J interprets its marker attachment; other backends ignore it.
+Pipeline `EventMeta` retains attachments through preparation and delivery without encoding them.
+`LogOptions.attachments` is a Vault. SLF4J owns one private key, allocated once with `SyncIO`.
+Marker syntax and all SLF4J factories/backends share it automatically.
 
 Message and event expressions run inside the writer callback. Cause arguments and event names are
 evaluated once when the logging effect is constructed. Reusing that effect retains the same cause

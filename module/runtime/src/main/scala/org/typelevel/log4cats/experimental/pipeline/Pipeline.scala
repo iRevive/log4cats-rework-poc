@@ -7,7 +7,7 @@ import org.typelevel.log4cats.experimental.backend.{Backend, BoundBackend, Captu
 import org.typelevel.log4cats.experimental.context.{ContextSource, LogContext}
 import org.typelevel.log4cats.experimental.pipeline.internal.{AsyncDeliveryQueue, RecordPreparer}
 import org.typelevel.log4cats.experimental.internal.AccumulatingRecordWriter
-import org.typelevel.log4cats.experimental.{Fields, Level, LoggerFactory, Mdc, RecordWriter, Scope}
+import org.typelevel.log4cats.experimental.{Fields, Level, LogOptions, LoggerFactory, Mdc, RecordWriter, Scope}
 import scala.concurrent.duration._
 
 final class Pipeline[F[_]] private[pipeline] (private[pipeline] val node: Pipeline.Node[F]) {
@@ -224,8 +224,8 @@ object Pipeline {
       clock: Clock[F],
       scope: Scope
   ): RecordPreparer[F] = new RecordPreparer[F] {
-    def prepare(level: Level, eventName: Option[String])(write: RecordWriter => Unit): F[Delivery[F]] =
-      Pipeline.prepare(routing, outputs, rootContext, clock, scope, level, eventName)(write)
+    def prepare(level: Level, options: LogOptions)(write: RecordWriter => Unit): F[Delivery[F]] =
+      Pipeline.prepare(routing, outputs, rootContext, clock, scope, level, options)(write)
   }
 
   private trait CapturedOutput[F[_]] {
@@ -250,11 +250,11 @@ object Pipeline {
       clock: Clock[F],
       scope: Scope,
       level: Level,
-      eventName: Option[String]
+      options: LogOptions
   )(write: RecordWriter => Unit)(implicit F: Sync[F], console: Console[F]): F[Delivery[F]] =
     F.delay {
       outputs.zipWithIndex.filter { case (output, _) =>
-        output.config.minimum.rank <= level.rank && output.config.metadataFilters.forall(_(level, eventName))
+        output.config.minimum.rank <= level.rank && output.config.metadataFilters.forall(_(level, options.eventName))
       }
     }.flatMap { live =>
       if (live.isEmpty) F.pure(Delivery.noop[F])
@@ -264,7 +264,7 @@ object Pipeline {
           timestamp <- clock.realTime.map(_.toNanos)
           root      <- rootContext.current
           sourced   <- sources.traverse(s => s.source.current.map(s -> _))
-          meta = EventMeta(level, scope, eventName, timestamp)
+          meta = EventMeta(level, scope, options.eventName, timestamp, options.attachments)
           captures <- live.traverse { case (output, _) => capture(output.backend, meta) }
           contexts     = sourced.toMap
           capturedData = captures.foldLeft(LogContext.empty)((data, captured) => data ++ captured.data)

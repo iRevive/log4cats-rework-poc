@@ -171,4 +171,35 @@ final class OtelFactorySuite extends CatsEffectSuite {
     }
   }
 
+  test("unrecognized native attachments are ignored while request metadata and fields survive") {
+    import org.typelevel.log4cats.experimental.{Level, LogOptions}
+    import org.typelevel.vault.{Key, Vault}
+    import io.opentelemetry.api.common.AttributeKey
+
+    LogsTestkit.inMemory[IO]().use { kit =>
+      for {
+        key <- Key.newKey[IO, Object]
+        options = LogOptions(Some("alert"), Vault.empty.insert(key, new Object))
+        _ <- Otel.resource(kit.loggerProvider).use { factory =>
+          factory
+            .getLoggerFromName("attachments")
+            .log(
+              Level.Error,
+              options,
+              writer => {
+                writer.body("failure")
+                writer.field("attempt", 2)
+              }
+            )
+        }
+        records <- kit.finishedLogs
+      } yield {
+        val record = records.head
+        assertEquals(record.getEventName, "alert")
+        assertEquals(record.getAttributes.size(), 1)
+        assertEquals(record.getAttributes.get(AttributeKey.longKey("attempt")), java.lang.Long.valueOf(2))
+      }
+    }
+  }
+
 }

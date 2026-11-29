@@ -1,5 +1,7 @@
 package consumer
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{IO, Resource, SyncIO}
 import cats.syntax.all._
 import ch.qos.logback.classic.spi.ThrowableProxy
@@ -185,7 +187,7 @@ final class Slf4jBackendSuite extends CatsEffectSuite {
       val output = plan(context).async(2)
       Pipeline.runtimeResource(output).use { runtime =>
         for {
-          prepared <- runtime.prepare(Scope("snapshot"), Level.Info, Some("snapshot.event")) { writer =>
+          prepared <- runtime.prepare(Scope("snapshot"), Level.Info, LogOptions(Some("snapshot.event"))) { writer =>
             writer.body(Map("bytes" -> bytes))
             writer.field("bytes", bytes)
             writer.mdc("bytes", "diagnostic")
@@ -382,7 +384,7 @@ final class Slf4jBackendSuite extends CatsEffectSuite {
             .runtimeResource(plan)
             .use { runtime =>
               for {
-                prepared <- runtime.prepare(Scope("prepared-overlay"), Level.Info, None) { writer =>
+                prepared <- runtime.prepare(Scope("prepared-overlay"), Level.Info, LogOptions()) { writer =>
                   writer.mdc("id", "call")
                 }
                 _ <- SyncIO {
@@ -430,6 +432,114 @@ final class Slf4jBackendSuite extends CatsEffectSuite {
           assertEquals(org.slf4j.MDC.getCopyOfContextMap.asScala.toMap, Map("legacy" -> "replay", "id" -> "thread"))
         } finally
           if (previous == null) org.slf4j.MDC.clear() else org.slf4j.MDC.setContextMap(previous)
+      }
+    }
+  }
+
+  test("marker metadata survives async fan-out and repeatable prepared delivery") {
+    import cats.effect.Ref
+    import ch.qos.logback.classic.turbo.TurboFilter
+    import ch.qos.logback.core.spi.FilterReply
+    import org.typelevel.log4cats.experimental.{LogOptions, Logger => EffectLogger}
+    import org.typelevel.log4cats.experimental.backend.EncodedEvent
+    import org.typelevel.log4cats.experimental.value.{Value, ValueBackend}
+    import org.typelevel.log4cats.experimental.slf4j.syntax._
+
+    recording.use { case (context, appender) =>
+      val alert = org.slf4j.MarkerFactory.getDetachedMarker("ALERT")
+      val filter = new TurboFilter {
+        override def decide(
+            marker: org.slf4j.Marker,
+            logger: ch.qos.logback.classic.Logger,
+            level: LogbackLevel,
+            format: String,
+            params: Array[AnyRef],
+            cause: Throwable
+        ): FilterReply =
+          if (marker eq alert) FilterReply.ACCEPT else FilterReply.NEUTRAL
+      }
+      filter.start()
+      context.addTurboFilter(filter)
+      context.getLogger("alerts").setLevel(LogbackLevel.OFF)
+      var builds = 0
+      for {
+        seen <- Ref.of[IO, Vector[EncodedEvent[Value]]](Vector.empty)
+        valueOutput = Pipeline.fromBackend[IO](
+          Resource.pure(ValueBackend[IO](event => seen.update(_ :+ event), IO.unit, (_, _) => IO.pure(true)))
+        )
+        _ <- Pipeline
+          .runtimeResource(
+            (Pipeline.fromBackend[IO](
+              Resource.eval(Slf4jBackend.acquire[IO](Slf4j.Config(native = context)))
+            ) ++ valueOutput).async(4)
+          )
+          .use { runtime =>
+            val logger: EffectLogger[IO] = runtime.getLoggerFromName("alerts")
+            for {
+              _ <- logger.withMarker(alert).errorEvent("alert.raised") {
+                builds += 1
+                Event.message("queued").withMdc("request", "req-1").withField("attempt", 1)
+              }
+              delivery <- runtime.prepare(
+                Scope("alerts"),
+                Level.Info,
+                LogOptions(Some("alert.prepared"), Slf4j.marker(alert))
+              ) { writer =>
+                builds += 1
+                writer.body("prepared")
+                writer.field("attempt", 2)
+              }
+              _ <- delivery.deliver *> delivery.deliver *> runtime.flush
+            } yield ()
+          }
+        values <- seen.get
+      } yield {
+        assertEquals(builds, 2)
+        val events = appender.events.iterator.asScala.toVector
+        assertEquals(events.map(_.getMessage), Vector("queued", "prepared", "prepared"))
+        assertEquals(events.head.getMDCPropertyMap.get("request"), "req-1")
+        events.foreach(event => assert(event.getMarkerList.get(0) eq alert))
+        assertEquals(values.map(_.body), Vector(Value.Text("queued"), Value.Text("prepared"), Value.Text("prepared")))
+        assertEquals(values.head.fields, Value.Obj(Map("attempt" -> Value.Int64(1))))
+        assertEquals(values.head.mdc.values, Map("request" -> "req-1"))
+      }
+    }
+  }
+
+  test("already encoded SLF4J emission retains marker-aware acceptance") {
+    import ch.qos.logback.classic.turbo.TurboFilter
+    import ch.qos.logback.core.spi.FilterReply
+    import org.typelevel.log4cats.experimental.backend.EncodedEvent
+
+    recording.use { case (context, appender) =>
+      val marker = org.slf4j.MarkerFactory.getDetachedMarker("ALERT")
+      context.getLogger("encoded.alerts").setLevel(LogbackLevel.OFF)
+      val filter = new TurboFilter {
+        override def decide(
+            value: org.slf4j.Marker,
+            logger: ch.qos.logback.classic.Logger,
+            level: LogbackLevel,
+            format: String,
+            params: Array[AnyRef],
+            cause: Throwable
+        ): FilterReply =
+          if (value eq marker) FilterReply.ACCEPT else FilterReply.NEUTRAL
+      }
+      filter.start()
+      context.addTurboFilter(filter)
+      for {
+        backend <- Slf4jBackend.acquire[IO](Slf4j.Config(native = context))
+        bound   <- backend.bind(Scope("encoded.alerts"))
+        meta = EventMeta(Level.Info, Scope("encoded.alerts"), None, 0L, Slf4j.marker(marker))
+        captured <- bound.capture(meta)
+        _ <- bound.emit(
+          EncodedEvent[bound.Repr](meta, bound.encoding.text("encoded"), bound.encoding.obj().result(), None),
+          captured
+        )
+      } yield {
+        val event = appender.events.iterator.asScala.toVector.head
+        assertEquals(event.getMessage, "encoded")
+        assert(event.getMarkerList.get(0) eq marker)
       }
     }
   }

@@ -49,7 +49,7 @@ object LoggerMacro {
     val writer = TermName(c.freshName("writer"))
     q"""${c.prefix}.log(
       _root_.org.typelevel.log4cats.experimental.Level.$level,
-      _root_.scala.None,
+      _root_.org.typelevel.log4cats.experimental.LogOptions(),
       ($writer: _root_.org.typelevel.log4cats.experimental.RecordWriter) =>
         $writer.body[_root_.java.lang.String]($message)(_root_.org.typelevel.log4cats.experimental.encoding.Encoder.stringEncoder)
     )"""
@@ -66,7 +66,7 @@ object LoggerMacro {
       val $capturedCause: _root_.java.lang.Throwable = $cause
       $receiver.log(
         _root_.org.typelevel.log4cats.experimental.Level.$level,
-        _root_.scala.None,
+        _root_.org.typelevel.log4cats.experimental.LogOptions(),
         ($writer: _root_.org.typelevel.log4cats.experimental.RecordWriter) => {
           $writer.body[_root_.java.lang.String]($message)(_root_.org.typelevel.log4cats.experimental.encoding.Encoder.stringEncoder)
           $writer.cause($capturedCause)
@@ -83,7 +83,7 @@ object LoggerMacro {
     val writer = TermName(c.freshName("writer"))
     q"""${c.prefix}.log(
       _root_.org.typelevel.log4cats.experimental.Level.$level,
-      _root_.scala.None,
+      _root_.org.typelevel.log4cats.experimental.LogOptions(),
       ($writer: _root_.org.typelevel.log4cats.experimental.RecordWriter) => ($event: _root_.org.typelevel.log4cats.experimental.Event).writeTo($writer)
     )"""
   }
@@ -94,7 +94,7 @@ object LoggerMacro {
     val writer = TermName(c.freshName("writer"))
     q"""${c.prefix}.log(
       _root_.org.typelevel.log4cats.experimental.Level.$level,
-      _root_.scala.Some($name),
+      _root_.org.typelevel.log4cats.experimental.LogOptions(_root_.scala.Some($name)),
       ($writer: _root_.org.typelevel.log4cats.experimental.RecordWriter) =>
         ($event: _root_.org.typelevel.log4cats.experimental.Event).writeTo($writer)
     )"""
@@ -107,7 +107,7 @@ object LoggerMacro {
     val writer = TermName(c.freshName("writer"))
     q"""${c.prefix}.log(
       $level,
-      $eventName,
+      _root_.org.typelevel.log4cats.experimental.LogOptions($eventName),
       ($writer: _root_.org.typelevel.log4cats.experimental.RecordWriter) => ($event: _root_.org.typelevel.log4cats.experimental.Event).writeTo($writer)
     )"""
   }

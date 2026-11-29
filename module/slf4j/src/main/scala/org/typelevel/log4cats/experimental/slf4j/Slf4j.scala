@@ -1,11 +1,19 @@
 package org.typelevel.log4cats.experimental.slf4j
 
-import cats.effect.Sync
+import cats.effect.{Sync, SyncIO}
+import org.slf4j.Marker
+import org.typelevel.vault.{Key, Vault}
 import org.slf4j.{ILoggerFactory, LoggerFactory => JLoggerFactory}
 import org.typelevel.log4cats.experimental.{Logger, LoggerFactory, Scope}
 import org.typelevel.log4cats.experimental.context.ContextSource
 
 object Slf4j {
+
+  private val markerKey: Key[Marker] = Key.newKey[SyncIO, Marker].unsafeRunSync()
+
+  def marker(value: Marker): Vault = Vault.empty.insert(markerKey, value)
+
+  private[experimental] def markerFrom(attachments: Vault): Option[Marker] = attachments.lookup(markerKey)
 
   final case class Config(
       native: ILoggerFactory = JLoggerFactory.getILoggerFactory,
@@ -50,6 +58,11 @@ object Slf4j {
     new LoggerFactory[F] {
       def fromName(name: String): F[Logger[F]] = F.delay(getLoggerFromName(name))
       def getLoggerFromName(name: String): Logger[F] =
-        new Slf4jLogger[F](config.native.getLogger(Scope(name).name), context, config.enablement, config.mdcPolicy)
+        new Slf4jLogger[F](
+          config.native.getLogger(Scope(name).name),
+          context,
+          config.enablement,
+          config.mdcPolicy
+        )
     }
 }
