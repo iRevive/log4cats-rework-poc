@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{IO, IOApp, Resource}
 import cats.syntax.all._
 import org.typelevel.log4cats.experimental.backend.Backend
@@ -14,9 +16,10 @@ object PreparedDeliveryExample extends IOApp.Simple {
 
     Pipeline.runtimeResource(output, request).use { runtime =>
       for {
-        delivery <- runtime.prepare(Scope("prepared.checkout"), Level.Warn, Some("checkout.review")) { writer =>
-          writer.body("manual review required")
-          writer.field("customer", "customer-7")
+        delivery <- runtime.prepare(Scope("prepared.checkout"), Level.Warn, LogOptions(Some("checkout.review"))) {
+          writer =>
+            writer.body("manual review required")
+            writer.field("customer", "customer-7")
         }
         _ <- delivery.deliver.start.flatMap(_.joinWithNever)
       } yield ()

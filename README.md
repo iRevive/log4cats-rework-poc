@@ -3,7 +3,7 @@
 This project tests a possible new log4cats API. It includes direct SLF4J and OpenTelemetry (OTel)
 integrations, plus an optional runtime for combining outputs and delivering records asynchronously.
 
-`Logger` has one abstract method: `log(level, eventName, write)`. The `write` callback builds a record.
+`Logger` has one abstract method: `log(level, options, write)`. The `write` callback builds a record.
 Encoders convert domain values into each backend's representation without an intermediate value tree.
 
 ## Direct logging
@@ -100,6 +100,17 @@ The optional runtime's `ScopedContext` supplies fiber-local scopes for both chan
 `withMdc`, `withFields`, or `scope(LogContext(...))`, and exposes a `source` for either direct factories
 or pipelines. `LoggingContext.withContext` / `withMdc` use an existing `Local[F, LogContext]`.
 The field-only `ScopedFields` and `LoggingContext.withFields` helpers remain available.
+
+### Native SLF4J markers (prototype)
+
+```scala
+import org.typelevel.log4cats.experimental.slf4j.syntax._
+
+logger.withMarker(alertMarker).error("payment failed", cause)
+```
+
+Attachments use Vault; markers are available during native checks and retained by reference through async delivery and replay.
+Other backends ignore SLF4J attachments. Messages remain lazy; marker construction is strict.
 
 ### OpenTelemetry
 

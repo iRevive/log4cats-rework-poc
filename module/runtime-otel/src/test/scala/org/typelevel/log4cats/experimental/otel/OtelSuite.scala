@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.otel
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{Clock, IO, Resource}
 import cats.syntax.all._
 import io.opentelemetry.api.OpenTelemetry
@@ -139,9 +141,9 @@ final class OtelSuite extends CatsEffectSuite {
           )
           result <- resource.use { factory =>
             for {
-              logger        <- factory.fromName("mixed")
-              _             <- logger.log(Level.Info, None, w => { recordBuilds += 1; w.body(sourceValue)(tracked) })
-              values        <- consoleEvents.get
+              logger <- factory.fromName("mixed")
+              _      <- logger.log(Level.Info, LogOptions(), w => { recordBuilds += 1; w.body(sourceValue)(tracked) })
+              values <- consoleEvents.get
               rejectedCount <- rejectedEmits.get
               records       <- kit.finishedLogs
             } yield {
@@ -281,7 +283,7 @@ final class OtelSuite extends CatsEffectSuite {
           )
           for {
             tracedDelivery <- kit.contextManager.scope(tracedContext)(
-              runtime.prepare(Scope("correlation"), Level.Info, None) { writer =>
+              runtime.prepare(Scope("correlation"), Level.Info, LogOptions()) { writer =>
                 writer.body("traced")
                 writer.field("trace_id", "misleading")
                 writer.field("span_id", "ordinary")
@@ -290,7 +292,7 @@ final class OtelSuite extends CatsEffectSuite {
             _ <- kit.contextManager.scope(competitor)(
               tracedDelivery.deliver.start.flatMap(_.joinWithNever)
             )
-            untracedDelivery <- runtime.prepare(Scope("correlation"), Level.Info, None)(_.body("root"))
+            untracedDelivery <- runtime.prepare(Scope("correlation"), Level.Info, LogOptions())(_.body("root"))
             _ <- kit.contextManager.scope(competitor)(
               untracedDelivery.deliver.start.flatMap(_.joinWithNever)
             )

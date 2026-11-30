@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.circe
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{IO, Ref, Resource}
 import cats.syntax.all._
 import io.circe.Json
@@ -93,7 +95,7 @@ class CirceSuite extends CatsEffectSuite {
         val logger = runtime.getLoggerFromName("json-test")
         val bytes  = Array[Byte](1, 2, 3)
         for {
-          prepared <- runtime.prepare(Scope("json-test"), Level.Info, Some("json.event")) { writer =>
+          prepared <- runtime.prepare(Scope("json-test"), Level.Info, LogOptions(Some("json.event"))) { writer =>
             writer.body("body")
             writer.field("winner", "call")
             writer.field("bytes", bytes)

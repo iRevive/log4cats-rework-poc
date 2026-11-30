@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.pipeline
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{Deferred, IO, IOLocal, Ref, Resource}
 import cats.syntax.all._
 import munit.CatsEffectSuite
@@ -36,7 +38,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
       plan   = Pipeline.fromBackend[IO](Resource.eval(acquisitions.update(_ + 1).as[Backend[IO]](backend)))
       source = ContextSource.fromFields(contexts.update(_ + 1).as(Fields.empty))
       _ <- Pipeline.runtimeResource(plan, source).use { runtime =>
-        val prepare = runtime.prepare(Scope("replay"), Level.Info, None) { writer =>
+        val prepare = runtime.prepare(Scope("replay"), Level.Info, LogOptions()) { writer =>
           constructions += 1
           writer.body(message)(encoder)
         }
@@ -76,7 +78,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
       backend = ValueBackend[IO](_ => events.update(_ + 1), IO.pure(()), (_, _) => IO.pure(true))
       result <- Pipeline.runtimeResource(output(backend)).use { runtime =>
         val logger = runtime.getLoggerFromName("callback-failure")
-        val effect = logger.log(Level.Info, None, _ => throw callbackFailure)
+        val effect = logger.log(Level.Info, LogOptions(), _ => throw callbackFailure)
         effect.attempt
       }
       failingSource = new ContextSource[IO] {
@@ -123,7 +125,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
       source = ContextSource.fromFields(steps.update(_ :+ "ambient").as(Fields(Field("capture", "ambient"))))
       _ <- Pipeline.runtimeResource(output(Backend.constant(first)) ++ output(Backend.constant(second)), source).use {
         runtime =>
-          runtime.getLoggerFromName("captures").log(Level.Warn, Some("captured.event"), _.body("ok"))
+          runtime.getLoggerFromName("captures").log(Level.Warn, LogOptions(Some("captured.event")), _.body("ok"))
       }
       recordedSteps <- steps.get
       recorded      <- events.get
@@ -158,7 +160,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
       _ <- Pipeline.runtimeResource(output(Backend.constant(backend)).async(2)).use { runtime =>
         for {
           _        <- local.set("producer")
-          prepared <- runtime.prepare(Scope("typed"), Level.Info, None)(_.body("record"))
+          prepared <- runtime.prepare(Scope("typed"), Level.Info, LogOptions())(_.body("record"))
           _        <- local.set("consumer")
           _        <- prepared.deliver *> prepared.deliver
           _        <- runtime.flush
@@ -189,7 +191,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
       }
       _ <- Pipeline.runtimeResource(output(Backend.constant(rejected))).use { runtime =>
         val logger = runtime.getLoggerFromName("rejected")
-        logger.log(Level.Info, None, _ => throw new AssertionError("rejected writer invoked"))
+        logger.log(Level.Info, LogOptions(), _ => throw new AssertionError("rejected writer invoked"))
       }
       count <- captures.get
     } yield assertEquals(count, 1)
@@ -253,7 +255,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
         .filterContext(c => c.mdc.values("id") == "call")
       _ <- Pipeline.runtimeResource(plan, ContextSource(local.get)).use { runtime =>
         for {
-          prepared <- runtime.prepare(Scope("channels"), Level.Info, None) { writer =>
+          prepared <- runtime.prepare(Scope("channels"), Level.Info, LogOptions()) { writer =>
             writer.mdc("id", "call")
             writer.field("id", 3)
           }
@@ -290,7 +292,7 @@ final class DeliveryContractSuite extends CatsEffectSuite {
       plan   = (output(broken) ++ output(later)).async(2).withDeliveryFailurePolicy(policy)
       _ <- Pipeline.runtimeResource(plan).use { runtime =>
         for {
-          prepared <- runtime.prepare(Scope("recover"), Level.Warn, Some("event"))(_.body("payload"))
+          prepared <- runtime.prepare(Scope("recover"), Level.Warn, LogOptions(Some("event")))(_.body("payload"))
           _        <- prepared.deliver *> runtime.flush
           _        <- prepared.deliver *> runtime.flush
           _        <- runtime.getLoggerFromName("recover").info("later record")
@@ -359,8 +361,8 @@ final class DeliveryContractSuite extends CatsEffectSuite {
         val logger  = factory.getLoggerFromName("strict-construction")
         val encoder = new Encoder[Int] { def encode[V](value: Int)(out: ValueEncoding[V]): V = throw error }
         for {
-          callback <- logger.log(Level.Info, None, _ => throw error).attempt
-          encoding <- logger.log(Level.Info, None, _.field("broken", 1)(encoder)).attempt
+          callback <- logger.log(Level.Info, LogOptions(), _ => throw error).attempt
+          encoding <- logger.log(Level.Info, LogOptions(), _.field("broken", 1)(encoder)).attempt
           _ <- IO {
             assertEquals(callback, Left(error): Either[Throwable, Unit])
             assertEquals(encoding, Left(error): Either[Throwable, Unit])

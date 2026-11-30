@@ -4,7 +4,7 @@ import cats.effect.Sync
 import cats.syntax.all._
 import org.typelevel.log4cats.experimental.backend.Delivery
 import org.typelevel.log4cats.experimental.pipeline.internal.RecordPreparer
-import org.typelevel.log4cats.experimental.{Level, Logger, LoggerFactory, RecordWriter, Scope}
+import org.typelevel.log4cats.experimental.{Level, LogOptions, Logger, LoggerFactory, RecordWriter, Scope}
 
 final class LoggingRuntime[F[_]] private[pipeline] (
     bind: Scope => F[RecordPreparer[F]],
@@ -15,12 +15,12 @@ final class LoggingRuntime[F[_]] private[pipeline] (
 
   def getLoggerFromName(name: String): Logger[F] = logger(bindUnsafe(Scope(name)))
 
-  def prepare(scope: Scope, level: Level, eventName: Option[String])(
+  def prepare(scope: Scope, level: Level, options: LogOptions)(
       write: RecordWriter => Unit
-  ): F[Delivery[F]] = F.defer(bind(scope)).flatMap(_.prepare(level, eventName)(write))
+  ): F[Delivery[F]] = F.defer(bind(scope)).flatMap(_.prepare(level, options)(write))
 
   private def logger(preparer: RecordPreparer[F]): Logger[F] = new Logger[F] {
-    def log(level: Level, eventName: Option[String], write: RecordWriter => Unit): F[Unit] =
-      preparer.prepare(level, eventName)(write).flatMap(_.deliver)
+    def log(level: Level, options: LogOptions, write: RecordWriter => Unit): F[Unit] =
+      preparer.prepare(level, options)(write).flatMap(_.deliver)
   }
 }

@@ -1,5 +1,7 @@
 package org.typelevel.log4cats.experimental.pipeline
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{Clock, IO, Ref, Resource, Sync}
 import cats.syntax.all._
 import munit.CatsEffectSuite
@@ -37,7 +39,7 @@ final class PipelineSuite extends CatsEffectSuite {
         val logger = factory.getLoggerFromName("fanout")
         logger.log(
           Level.Info,
-          None,
+          LogOptions(),
           writer => { writes.incrementAndGet(); writer.body("once") }
         )
       }
@@ -81,9 +83,9 @@ final class PipelineSuite extends CatsEffectSuite {
       callWins <- factoryResource(pipeline).use { factory =>
         val logger = factory.getLoggerFromName("fields")
         for {
-          _     <- logger.log(Level.Info, None, w => w.field("key", "call"))
+          _     <- logger.log(Level.Info, LogOptions(), w => w.field("key", "call"))
           first <- (leftFields.get, rightFields.get).tupled
-          _     <- logger.log(Level.Info, None, _ => ())
+          _     <- logger.log(Level.Info, LogOptions(), _ => ())
         } yield first
       }
       values <- (
@@ -140,11 +142,11 @@ final class PipelineSuite extends CatsEffectSuite {
       afterCoarse <- factoryResource(leftPipeline ++ rightPipeline).use { factory =>
         val logger = factory.getLoggerFromName("filters")
         for {
-          _      <- logger.log(Level.Debug, Some("kept"), _ => { calls.incrementAndGet(); () })
+          _      <- logger.log(Level.Debug, LogOptions(Some("kept")), _ => { calls.incrementAndGet(); () })
           before <- captures.get
           _ <- logger.log(
             Level.Info,
-            Some("kept"),
+            LogOptions(Some("kept")),
             w => { calls.incrementAndGet(); w.field("keep", true) }
           )
         } yield before
@@ -171,7 +173,7 @@ final class PipelineSuite extends CatsEffectSuite {
       output = Pipeline.fromBackend[IO](Resource.pure(backend(_ => emissions.update(_ + 1))))
       result <- factoryResource(output ++ output).use { factory =>
         val logger = factory.getLoggerFromName("encoding")
-        logger.log(Level.Info, None, w => w.body("encoded")(broken))
+        logger.log(Level.Info, LogOptions(), w => w.body("encoded")(broken))
       }.attempt
       delivered <- emissions.get
     } yield {
@@ -205,7 +207,7 @@ final class PipelineSuite extends CatsEffectSuite {
     Pipeline.resource(output).use { factory =>
       val logger = factory.getLoggerFromName("compiled-filters")
       logger.info("rejected") *> IO(assertEquals(steps, Vector.empty[String])) *>
-        logger.log(Level.Warn, None, writer => { steps :+= "writer"; writer.body("accepted") }) *>
+        logger.log(Level.Warn, LogOptions(), writer => { steps :+= "writer"; writer.body("accepted") }) *>
         IO(
           assertEquals(
             steps,
@@ -224,7 +226,11 @@ final class PipelineSuite extends CatsEffectSuite {
       configured  = (0 until 10000).foldLeft(fanout)((plan, _) => plan.atLeast(Level.Info))
       _ <- Pipeline.runtimeResource(configured).use { runtime =>
         val logger = runtime.getLoggerFromName("deep")
-        logger.log(Level.Info, None, writer => { writes.incrementAndGet(); writer.body("accepted") }) *> runtime.flush
+        logger.log(
+          Level.Info,
+          LogOptions(),
+          writer => { writes.incrementAndGet(); writer.body("accepted") }
+        ) *> runtime.flush
       }
       count <- events.get
       calls = writes.get()

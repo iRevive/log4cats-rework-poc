@@ -441,4 +441,71 @@ final class Slf4jFactorySuite extends CatsEffectSuite {
         }
     }
   }
+  test("per-call logstash markers drive acceptance and keep their native structured payload") {
+    import ch.qos.logback.classic.turbo.TurboFilter
+    import ch.qos.logback.core.spi.FilterReply
+    import net.logstash.logback.encoder.LogstashEncoder
+    import net.logstash.logback.marker.Markers
+    import org.typelevel.log4cats.experimental.slf4j.syntax._
+    import cats.arrow.FunctionK
+
+    recording.use { case (context, appender) =>
+      val alert = Markers.aggregate(
+        Markers.append("sb_alert_priority", "high"),
+        Markers.append("sb_alert_identifier", "Checkout.scala:42:2026-11-29"),
+        Markers.append("sb_alert_source", "Checkout.scala:42"),
+        Markers.append("sb_alert_details", Map("order" -> "42").asJava)
+      )
+      val denied = Markers.append("denied", true)
+      val filter = new TurboFilter {
+        override def decide(
+            marker: org.slf4j.Marker,
+            logger: ch.qos.logback.classic.Logger,
+            level: NativeLevel,
+            format: String,
+            params: Array[AnyRef],
+            cause: Throwable
+        ): FilterReply =
+          if (marker eq alert) FilterReply.ACCEPT
+          else if (marker eq denied) FilterReply.DENY
+          else FilterReply.NEUTRAL
+      }
+      filter.start()
+      context.addTurboFilter(filter)
+      context.getLogger("alerts").setLevel(NativeLevel.OFF)
+      var builds  = 0
+      val encoder = new LogstashEncoder()
+      encoder.setContext(context)
+      encoder.start()
+      val modes = List(Slf4j.Enablement.Native, Slf4j.Enablement.MdcAware)
+      modes
+        .traverse_ { mode =>
+          val logger = Slf4j
+            .factory[IO](Slf4j.Config(native = context, enablement = mode))
+            .getLoggerFromName("alerts")
+            .mapK(FunctionK.id[IO])
+          logger.withMarker(alert).infoEvent("alert.raised") {
+            builds += 1
+            Event.message("payment failed").withMdc("request.id", "req-1").withField("attempt", 2)
+          } *> logger.withMarker(denied).error { builds += 1; "must not run" } *>
+            logger.error { builds += 1; "disabled without a marker" }
+        }
+        .map { _ =>
+          val events = appender.list.asScala.toVector
+          assertEquals(builds, 2)
+          assertEquals(events.size, 2)
+          events.foreach { event =>
+            assert(event.getMarkerList.get(0) eq alert)
+            assertEquals(event.getMDCPropertyMap.get("request.id"), "req-1")
+            val json = new String(encoder.encode(event), java.nio.charset.StandardCharsets.UTF_8)
+            assert(json.contains("\"sb_alert_priority\":\"high\""), json)
+            assert(json.contains("\"sb_alert_details\":{\"order\":\"42\"}"), json)
+            assert(json.contains("\"event.name\":\"alert.raised\""), json)
+            assert(json.contains("\"attempt\":2"), json)
+          }
+        }
+        .guarantee(IO(encoder.stop()))
+    }
+  }
+
 }

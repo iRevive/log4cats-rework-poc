@@ -3,9 +3,9 @@ package org.typelevel.log4cats.experimental.slf4j
 import cats.effect.Sync
 import cats.syntax.all._
 import org.typelevel.log4cats.experimental.context.{ContextSource, LogContext}
-import org.slf4j.{Logger, MDC}
+import org.slf4j.{Logger, MDC, Marker}
 import org.slf4j.event.{KeyValuePair, Level => JLevel}
-import org.typelevel.log4cats.experimental.{Body, Fields, Level, Mdc, RecordWriter}
+import org.typelevel.log4cats.experimental.{Body, Fields, Level, LogOptions, Mdc, RecordWriter}
 import org.typelevel.log4cats.experimental.internal.AccumulatingRecordWriter
 import scala.collection.JavaConverters._
 
@@ -16,16 +16,18 @@ private[experimental] final class Slf4jLogger[F[_]](
     mdcPolicy: Slf4j.MdcPolicy = Slf4j.MdcPolicy.Isolate
 )(implicit F: Sync[F])
     extends org.typelevel.log4cats.experimental.Logger[F] {
-  def log(level: Level, eventName: Option[String], write: RecordWriter => Unit): F[Unit] = {
+  def log(level: Level, options: LogOptions, write: RecordWriter => Unit): F[Unit] = {
+    val eventName = options.eventName
+    val marker    = Slf4j.markerFrom(options.attachments)
     val accepted = enablement match {
       case Slf4j.Enablement.Native =>
-        nativeCheck(level).flatMap {
+        nativeCheck(level, marker).flatMap {
           case false => F.pure(Option.empty[LogContext])
           case true  => F.defer(context.current).map(data => Some(data): Option[LogContext])
         }
       case Slf4j.Enablement.MdcAware =>
         F.defer(context.current).flatMap { data =>
-          accepts(level, data.mdc).map(enabled => if (enabled) Some(data) else None)
+          accepts(level, data.mdc, marker).map(enabled => if (enabled) Some(data) else None)
         }
     }
     accepted.flatMap {
@@ -38,19 +40,32 @@ private[experimental] final class Slf4jLogger[F[_]](
             record.body,
             ambient.fields ++ record.fields,
             record.cause,
-            ambient.mdc ++ record.mdc
+            ambient.mdc ++ record.mdc,
+            marker
           ).flatten
         }
     }
   }
 
-  def accepts(level: Level, mdc: Mdc = Mdc.empty): F[Boolean] = enablement match {
-    case Slf4j.Enablement.Native => nativeCheck(level)
+  def accepts(level: Level, mdc: Mdc = Mdc.empty, marker: Option[Marker] = None): F[Boolean] = enablement match {
+    case Slf4j.Enablement.Native => nativeCheck(level, marker)
     case Slf4j.Enablement.MdcAware =>
-      F.delay(withMdc(mdc.values)(native.isEnabledForLevel(severity(level))))
+      F.delay(withMdc(mdc.values)(isEnabled(level, marker)))
   }
 
-  private def nativeCheck(level: Level): F[Boolean] = F.delay(native.isEnabledForLevel(severity(level)))
+  private def nativeCheck(level: Level, marker: Option[Marker]): F[Boolean] = F.delay(isEnabled(level, marker))
+
+  private def isEnabled(level: Level, marker: Option[Marker]): Boolean = marker match {
+    case None => native.isEnabledForLevel(severity(level))
+    case Some(value) =>
+      level match {
+        case Level.Trace               => native.isTraceEnabled(value)
+        case Level.Debug               => native.isDebugEnabled(value)
+        case Level.Info                => native.isInfoEnabled(value)
+        case Level.Warn                => native.isWarnEnabled(value)
+        case Level.Error | Level.Fatal => native.isErrorEnabled(value)
+      }
+  }
 
   def prepare(
       level: Level,
@@ -58,10 +73,11 @@ private[experimental] final class Slf4jLogger[F[_]](
       body: Body,
       fields: Fields,
       cause: Option[Throwable],
-      mdc: Mdc
+      mdc: Mdc,
+      marker: Option[Marker] = None
   ): F[F[Unit]] = F.delay {
     val message = renderBody(body.encode(Slf4jEncoding.native))
-    emitPrepared(level, eventName, message, encodeFields(fields, eventName), cause, mdc)
+    emitPrepared(level, eventName, message, encodeFields(fields, eventName), cause, mdc, marker)
   }
 
   private def encodeFields(fields: Fields, eventName: Option[String]): Vector[KeyValuePair] = {
@@ -85,7 +101,8 @@ private[experimental] final class Slf4jLogger[F[_]](
       body: AnyRef,
       fields: AnyRef,
       cause: Option[Throwable],
-      mdc: Mdc
+      mdc: Mdc,
+      marker: Option[Marker] = None
   ): F[Unit] = F.defer {
     val values = fields match {
       case values: java.util.Map[_, _] =>
@@ -95,7 +112,7 @@ private[experimental] final class Slf4jLogger[F[_]](
       case _ => throw new IllegalArgumentException("encoded SLF4J fields must be an object")
     }
     val selected = if (eventName.isDefined) values.filterNot(_.key == "event.name") else values
-    emitPrepared(level, eventName, renderBody(body), selected, cause, mdc)
+    emitPrepared(level, eventName, renderBody(body), selected, cause, mdc, marker)
   }
 
   private def emitPrepared(
@@ -104,16 +121,22 @@ private[experimental] final class Slf4jLogger[F[_]](
       message: String,
       fields: Vector[KeyValuePair],
       cause: Option[Throwable],
-      mdc: Mdc
+      mdc: Mdc,
+      marker: Option[Marker] = None
   ): F[Unit] =
     F.delay {
       withMdc(mdc.values) {
         // Builders and MDC installation stay within one synchronous emission, including replay.
-        val builder = native.atLevel(severity(level)).setMessage(message)
-        fields.foreach(field => builder.addKeyValue(field.key, field.value))
-        eventName.foreach(name => builder.addKeyValue("event.name", name))
-        cause.foreach(error => builder.setCause(error))
-        builder.log()
+        // atLevel performs a marker-free check and could discard marker-accepted events.
+        if (marker.isEmpty || isEnabled(level, marker)) {
+          val builder = (if (marker.isDefined) native.makeLoggingEventBuilder(severity(level))
+                         else native.atLevel(severity(level))).setMessage(message)
+          marker.foreach(value => builder.addMarker(value))
+          fields.foreach(field => builder.addKeyValue(field.key, field.value))
+          eventName.foreach(name => builder.addKeyValue("event.name", name))
+          cause.foreach(error => builder.setCause(error))
+          builder.log()
+        }
       }
     }
 

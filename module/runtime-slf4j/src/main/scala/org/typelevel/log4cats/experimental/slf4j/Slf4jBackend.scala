@@ -30,21 +30,38 @@ object Slf4jBackend {
         new BoundBackend[F] {
           type Context = Unit
           type Repr    = AnyRef
-          val encoding: ValueEncoding[AnyRef]                     = Slf4jEncoding.native
-          def capture(meta: EventMeta): F[Unit]                   = F.pure(())
-          def accepts(meta: EventMeta, context: Unit): F[Boolean] = logger.accepts(meta.level)
+          val encoding: ValueEncoding[AnyRef]   = Slf4jEncoding.native
+          def capture(meta: EventMeta): F[Unit] = F.pure(())
+          def accepts(meta: EventMeta, context: Unit): F[Boolean] =
+            logger.accepts(meta.level, marker = Slf4j.markerFrom(meta.attachments))
           override def acceptsWithContext(meta: EventMeta, context: Unit, data: LogContext): F[Boolean] =
-            logger.accepts(meta.level, data.mdc)
+            logger.accepts(meta.level, data.mdc, Slf4j.markerFrom(meta.attachments))
           override protected def prepareOutput(event: CapturedEvent, context: Unit)(implicit
               S: Sync[F]
           ): F[Delivery[F]] =
             S.map(
-              logger.prepare(event.meta.level, event.meta.eventName, event.body, event.fields, event.cause, event.mdc)
+              logger.prepare(
+                event.meta.level,
+                event.meta.eventName,
+                event.body,
+                event.fields,
+                event.cause,
+                event.mdc,
+                Slf4j.markerFrom(event.meta.attachments)
+              )
             )(
               Delivery(_)
             )
           def emit(event: EncodedEvent[AnyRef], context: Unit): F[Unit] =
-            logger.emitEncoded(event.meta.level, event.meta.eventName, event.body, event.fields, event.cause, event.mdc)
+            logger.emitEncoded(
+              event.meta.level,
+              event.meta.eventName,
+              event.body,
+              event.fields,
+              event.cause,
+              event.mdc,
+              Slf4j.markerFrom(event.meta.attachments)
+            )
         }
       }
     })

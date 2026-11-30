@@ -1,5 +1,7 @@
 package consumer
 
+import org.typelevel.log4cats.experimental.LogOptions
+
 import cats.effect.{IO, Ref, Resource, Sync}
 import cats.syntax.all._
 import munit.CatsEffectSuite
@@ -40,7 +42,7 @@ final class BackendPreparationSuite extends CatsEffectSuite {
       plan = Pipeline.fromBackend[IO](Resource.pure[IO, Backend[IO]](Backend.constant(backend)))
       _ <- Pipeline.runtimeResource(plan).use { runtime =>
         for {
-          delivery <- runtime.prepare(Scope("external"), Level.Info, None)(_.body("prepared"))
+          delivery <- runtime.prepare(Scope("external"), Level.Info, LogOptions())(_.body("prepared"))
           before   <- emitted.get
           _        <- IO(assertEquals(before, Vector.empty[Value]))
           _        <- delivery.deliver *> delivery.deliver

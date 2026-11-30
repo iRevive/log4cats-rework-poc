@@ -44,7 +44,8 @@ lazy val core = project
     name := "log4cats-rework-core",
     libraryDependencies ++= Seq(
       "org.typelevel" %% "cats-core" % catsCoreVersion,
-      "org.typelevel" %% "cats-mtl"  % "1.6.0"
+      "org.typelevel" %% "cats-mtl"  % "1.6.0",
+      "org.typelevel" %% "vault"     % "3.7.0"
     ),
     libraryDependencies ++= {
       if (scalaBinaryVersion.value == "3") Nil
@@ -77,9 +78,10 @@ lazy val slf4j = project
   .settings(
     name := "log4cats-rework-slf4j",
     libraryDependencies ++= Seq(
-      "org.typelevel" %% "cats-effect"     % catsEffectVersion,
-      "org.slf4j"      % "slf4j-api"       % slf4jVersion,
-      "ch.qos.logback" % "logback-classic" % logbackVersion % Test
+      "org.typelevel"       %% "cats-effect"              % catsEffectVersion,
+      "org.slf4j"            % "slf4j-api"                % slf4jVersion,
+      "ch.qos.logback"       % "logback-classic"          % logbackVersion % Test,
+      "net.logstash.logback" % "logstash-logback-encoder" % "9.0"          % Test
     )
   )
 
