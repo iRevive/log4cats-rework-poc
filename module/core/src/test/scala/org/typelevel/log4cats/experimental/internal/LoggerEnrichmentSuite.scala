@@ -9,12 +9,13 @@ import org.typelevel.log4cats.experimental._
 import org.typelevel.log4cats.experimental.syntax._
 import org.typelevel.log4cats.experimental.encoding.{Encoder, ValueEncoding}
 import org.typelevel.log4cats.experimental.value.Value
+import org.typelevel.vault.{Key, Vault}
 
 final class LoggerEnrichmentSuite extends CatsEffectSuite {
   test("later defaults and call values win independently; metadata, body and cause survive") {
     var records = Vector.empty[(Level, Option[String], RecordData)]
-    val base: Logger[IO] = (level: Level, name: Option[String], write: RecordWriter => Unit) =>
-      IO(records :+= ((level, name, AccumulatingRecordWriter.capture(write))))
+    val base: Logger[IO] = (level: Level, options: LogOptions, write: RecordWriter => Unit) =>
+      IO(records :+= ((level, options.eventName, AccumulatingRecordWriter.capture(write))))
     val logger = base
       .withFields(Fields(Field("id", 1), Field("first", true)))
       .withMdc(Mdc("id" -> "first", "only.mdc" -> "retained"))
@@ -45,6 +46,25 @@ final class LoggerEnrichmentSuite extends CatsEffectSuite {
     }
   }
 
+  test("enrichment forwards event names and attachments unchanged before the callback runs") {
+    Key.newKey[IO, Object].flatMap { key =>
+      val attachment = new Object
+      val options    = LogOptions(Some("checkout"), Vault.empty.insert(key, attachment))
+      var callbacks  = 0
+      val base: Logger[IO] = (level: Level, received: LogOptions, _: RecordWriter => Unit) =>
+        IO {
+          assertEquals(level, Level.Warn)
+          assert(received eq options)
+          assert(received.attachments.lookup(key).exists(_ eq attachment))
+          assertEquals(callbacks, 0)
+        }
+      base
+        .withFields(Fields(Field("service", "checkout")))
+        .withMdc(Mdc("component" -> "payments"))
+        .log(Level.Warn, options, _ => callbacks += 1)
+    }
+  }
+
   test("rejected records skip callbacks and encoding; defaults encode on each accepted execution") {
     var encodes   = 0
     var callbacks = 0
@@ -52,7 +72,7 @@ final class LoggerEnrichmentSuite extends CatsEffectSuite {
     val encoder = new Encoder[Int] {
       def encode[V](value: Int)(out: ValueEncoding[V]): V = { encodes += 1; out.int64(value.toLong) }
     }
-    val base: Logger[IO] = (level: Level, _: Option[String], write: RecordWriter => Unit) =>
+    val base: Logger[IO] = (level: Level, _: LogOptions, write: RecordWriter => Unit) =>
       IO {
         if (level != Level.Debug)
           records :+= AccumulatingRecordWriter.capture(write).fields.encode(ValueEncoding.value)
@@ -83,17 +103,17 @@ final class LoggerEnrichmentSuite extends CatsEffectSuite {
       def apply[A](fa: Reader[A]): IO[A] = fa.run(())
     }
     var records = Vector.empty[RecordData]
-    val base: Logger[IO] = (_: Level, _: Option[String], write: RecordWriter => Unit) =>
-      IO(records :+= AccumulatingRecordWriter.capture(write))
+    val base: Logger[IO] =
+      (_: Level, _: LogOptions, write: RecordWriter => Unit) => IO(records :+= AccumulatingRecordWriter.capture(write))
     def first[F[_]](logger: Logger[F]): Logger[F] =
       logger.withFields(Fields(Field("id", 1))).withMdc(Mdc("id" -> "first"))
     def second[F[_]](logger: Logger[F]): Logger[F] =
       logger.withFields(Fields(Field("id", 2))).withMdc(Mdc("id" -> "second"))
     def wrap[F[_]](logger: Logger[F]): Logger[F] = new Logger[F] {
-      def log(level: Level, name: Option[String], write: RecordWriter => Unit): F[Unit] =
+      def log(level: Level, options: LogOptions, write: RecordWriter => Unit): F[Unit] =
         logger.log(
           level,
-          name,
+          options,
           writer => {
             writer.field("wrapped", true)
             write(writer)

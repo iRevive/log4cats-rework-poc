@@ -108,8 +108,10 @@ val checkout = logger
   .withMdc(Mdc("component" -> "payments"))
 ```
 
-Later enrichment wins collisions: `logger.withFields(first).withFields(second)`
-uses `second` for duplicate keys. Per-call values win last, independently in each channel. Defaults are written inside the lazy callback and are not encoded for rejected records.
+For duplicate keys, `logger.withFields(first).withFields(second)` uses `second`;
+`logger.withMdc(first).withMdc(second)` follows the same rule. Fields and MDC written by the
+per-call callback override all static defaults in their respective channels. Defaults are written
+inside the lazy callback and are not encoded for rejected records.
 `mapK` preserves defaults and their precedence. These defaults take precedence over ambient and
 pipeline defaults because they enter through the record callback. Logger MDC defaults are available
 during emission, after early acceptance; use a `ContextSource` when native filtering needs MDC.
