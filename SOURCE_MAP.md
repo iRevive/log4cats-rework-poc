@@ -60,6 +60,19 @@ The [Scala 2 macros](module/core/src/main/scala-2/org/typelevel/log4cats/experim
 and [Scala 3 inline helpers](module/core/src/main/scala-3/org/typelevel/log4cats/experimental/LoggerMacro.scala)
 implement these helpers. Read them after the logging path.
 
+## Static logger enrichment
+
+[`syntax._`](module/core/src/main/scala/org/typelevel/log4cats/experimental/syntax.scala) adds
+`withFields` and `withMdc` as optional logger extensions.
+Each wrapper prepends defaults inside the lazy callback. Inner callbacks write their defaults first,
+so `logger.withFields(first).withFields(second)` uses `second` for duplicate keys.
+Per-call values win last, and both channels override ambient/pipeline defaults. This happens only
+if the backend invokes the callback. Logger MDC defaults do not participate in early native checks.
+
+`mapK` translates the complete wrapped operation without inspecting enrichment wrappers.
+The same callback ordering applies across effect translations and other delegating wrappers.
+`Logger` retains one abstract method and needs no effect typeclass for enrichment.
+
 ## Direct SLF4J logging
 
 [Slf4j.factory](module/slf4j/src/main/scala/org/typelevel/log4cats/experimental/slf4j/Slf4j.scala)

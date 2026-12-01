@@ -96,6 +96,26 @@ check or delivery, including prepared replay and async delivery; it does not cap
 thread MDC. Use explicit logical MDC to carry values across fibers and queues. Overlay can include
 stale or unrelated entries from the current thread, so isolation remains the default.
 
+### Static logger defaults
+
+Loggers can carry static defaults through optional syntax, without a runtime dependency:
+
+```scala
+import org.typelevel.log4cats.experimental.syntax._
+
+val checkout = logger
+  .withFields(Fields(Field("service", "checkout")))
+  .withMdc(Mdc("component" -> "payments"))
+```
+
+For duplicate keys, `logger.withFields(first).withFields(second)` uses `second`;
+`logger.withMdc(first).withMdc(second)` follows the same rule. Fields and MDC written by the
+per-call callback override all static defaults in their respective channels. Defaults are written
+inside the lazy callback and are not encoded for rejected records.
+`mapK` preserves defaults and their precedence. These defaults take precedence over ambient and
+pipeline defaults because they enter through the record callback. Logger MDC defaults are available
+during emission, after early acceptance; use a `ContextSource` when native filtering needs MDC.
+
 ### Scoped logging context
 
 Core's `LogScope[F]` combines a `ContextSource[F]` with scoped updates to both channels.
