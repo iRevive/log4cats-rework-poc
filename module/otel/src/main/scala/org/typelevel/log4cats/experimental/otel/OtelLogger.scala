@@ -5,7 +5,6 @@ import cats.syntax.all._
 import org.typelevel.log4cats.experimental.context.ContextSource
 import org.typelevel.log4cats.experimental.{Body, Fields, Level, LogOptions, Mdc, RecordWriter}
 import org.typelevel.log4cats.experimental.encoding.FieldSink
-import org.typelevel.log4cats.experimental.internal.AccumulatingRecordWriter
 import org.typelevel.otel4s.logs.{Logger, Severity}
 import org.typelevel.otel4s.{AnyValue, Attribute, AttributeKey}
 import scala.concurrent.duration.FiniteDuration
@@ -28,7 +27,7 @@ private[experimental] final class OtelLogger[F[_], Ctx](
         if (!enabled) F.unit
         else
           F.defer(context.current).flatMap { ambient =>
-            F.delay(AccumulatingRecordWriter.capture(write)).flatMap { record =>
+            F.delay(RecordWriter.capture(write)).flatMap { record =>
               prepare(
                 level,
                 eventName,

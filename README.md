@@ -6,6 +6,10 @@ integrations, plus an optional runtime for combining outputs and delivering reco
 `Logger` has one abstract method: `log(level, options, write)`. The `write` callback builds a record.
 Encoders convert domain values into each backend's representation without an intermediate value tree.
 
+Custom loggers can use `RecordWriter.capture(write)` to collect `body`, `fields`, `mdc`, and `cause`.
+Run capture inside the logging effect after enablement to preserve lazy messages. Values remain
+unencoded; ambient context and metadata are handled by the adapter.
+
 ## Direct logging
 
 Start with [Slf4jExample](module/example/src/main/scala/org/typelevel/log4cats/experimental/Slf4jExample.scala).

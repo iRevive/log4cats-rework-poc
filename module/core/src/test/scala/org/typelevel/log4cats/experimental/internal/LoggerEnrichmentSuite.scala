@@ -13,9 +13,9 @@ import org.typelevel.vault.{Key, Vault}
 
 final class LoggerEnrichmentSuite extends CatsEffectSuite {
   test("later defaults and call values win independently; metadata, body and cause survive") {
-    var records = Vector.empty[(Level, Option[String], RecordData)]
+    var records = Vector.empty[(Level, Option[String], Record)]
     val base: Logger[IO] = (level: Level, options: LogOptions, write: RecordWriter => Unit) =>
-      IO(records :+= ((level, options.eventName, AccumulatingRecordWriter.capture(write))))
+      IO(records :+= ((level, options.eventName, RecordWriter.capture(write))))
     val logger = base
       .withFields(Fields(Field("id", 1), Field("first", true)))
       .withMdc(Mdc("id" -> "first", "only.mdc" -> "retained"))
@@ -75,7 +75,7 @@ final class LoggerEnrichmentSuite extends CatsEffectSuite {
     val base: Logger[IO] = (level: Level, _: LogOptions, write: RecordWriter => Unit) =>
       IO {
         if (level != Level.Debug)
-          records :+= AccumulatingRecordWriter.capture(write).fields.encode(ValueEncoding.value)
+          records :+= RecordWriter.capture(write).fields.encode(ValueEncoding.value)
       }
     val logger   = base.withFields(Fields(Field("static", 42)(encoder))).withMdc(Mdc("id" -> "static"))
     val rejected = logger.debug { callbacks += 1; "rejected" }
@@ -102,9 +102,9 @@ final class LoggerEnrichmentSuite extends CatsEffectSuite {
     val lower = new (Reader ~> IO) {
       def apply[A](fa: Reader[A]): IO[A] = fa.run(())
     }
-    var records = Vector.empty[RecordData]
+    var records = Vector.empty[Record]
     val base: Logger[IO] =
-      (_: Level, _: LogOptions, write: RecordWriter => Unit) => IO(records :+= AccumulatingRecordWriter.capture(write))
+      (_: Level, _: LogOptions, write: RecordWriter => Unit) => IO(records :+= RecordWriter.capture(write))
     def first[F[_]](logger: Logger[F]): Logger[F] =
       logger.withFields(Fields(Field("id", 1))).withMdc(Mdc("id" -> "first"))
     def second[F[_]](logger: Logger[F]): Logger[F] =

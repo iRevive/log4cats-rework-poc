@@ -2,7 +2,7 @@ package org.typelevel.log4cats.experimental.internal
 
 import org.typelevel.log4cats.experimental.Body
 import org.typelevel.log4cats.experimental.encoding.Encoder
-import org.typelevel.log4cats.experimental.{Field, Fields, Mdc, RecordWriter}
+import org.typelevel.log4cats.experimental.{Field, Fields, Mdc, Record, RecordWriter}
 import scala.collection.mutable
 
 private final class AccumulatingRecordWriter extends RecordWriter {
@@ -53,14 +53,14 @@ private final class AccumulatingRecordWriter extends RecordWriter {
   private def checkOpen(): Unit =
     if (!open) throw new IllegalStateException("record writer is sealed")
 
-  def finish(): RecordData = {
+  def finish(): Record = {
     checkOpen()
     open = false
-    RecordData(
+    new Record(
       currentBody.getOrElse(Body.empty),
       Fields.from(pendingFields.values.toVector),
-      currentCause,
-      currentMdc
+      currentMdc,
+      currentCause
     )
   }
 
@@ -69,7 +69,7 @@ private final class AccumulatingRecordWriter extends RecordWriter {
 
 private[experimental] object AccumulatingRecordWriter {
 
-  def capture(write: RecordWriter => Unit): RecordData = {
+  def capture(write: RecordWriter => Unit): Record = {
     val writer = new AccumulatingRecordWriter
     try {
       write(writer)
