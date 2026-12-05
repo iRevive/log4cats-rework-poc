@@ -50,13 +50,13 @@ final class Slf4jFactorySuite extends CatsEffectSuite {
         _       <- logger.error("second")
         _       <- IO(assertEquals(lookups, 1))
         unsafe  <- IO(factory.getLoggerFromClass(classOf[String]))
-        _       <- unsafe.fatal("fatal")
+        _       <- unsafe.error("class")
         invalid <- factory.fromName("").attempt
       } yield {
         assert(invalid.isLeft)
         assertEquals(lookups, 2)
         assertEquals(builds, 1)
-        assertEquals(appender.list.asScala.map(_.getMessage).toVector, Vector("first", "second", "fatal"))
+        assertEquals(appender.list.asScala.map(_.getMessage).toVector, Vector("first", "second", "class"))
         assertEquals(appender.list.get(2).getLoggerName, classOf[String].getName)
         assertEquals(appender.list.get(2).getLevel, NativeLevel.ERROR)
         assert(context.isStarted)

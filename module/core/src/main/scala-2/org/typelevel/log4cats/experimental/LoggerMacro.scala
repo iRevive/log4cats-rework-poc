@@ -20,8 +20,6 @@ private[experimental] trait LoggerMacro[F[_]] {
   final def warn(message: => String, cause: Throwable): F[Unit] = macro LoggerMacro.messageWithCause
   final def error(message: => String): F[Unit] = macro LoggerMacro.message
   final def error(message: => String, cause: Throwable): F[Unit] = macro LoggerMacro.messageWithCause
-  final def fatal(message: => String): F[Unit] = macro LoggerMacro.message
-  final def fatal(message: => String, cause: Throwable): F[Unit] = macro LoggerMacro.messageWithCause
 
   final def traceEvent(event: => Event): F[Unit] = macro LoggerMacro.event
   final def traceEvent(name: String)(event: => Event): F[Unit] = macro LoggerMacro.namedEvent
@@ -33,8 +31,6 @@ private[experimental] trait LoggerMacro[F[_]] {
   final def warnEvent(name: String)(event: => Event): F[Unit] = macro LoggerMacro.namedEvent
   final def errorEvent(event: => Event): F[Unit] = macro LoggerMacro.event
   final def errorEvent(name: String)(event: => Event): F[Unit] = macro LoggerMacro.namedEvent
-  final def fatalEvent(event: => Event): F[Unit] = macro LoggerMacro.event
-  final def fatalEvent(name: String)(event: => Event): F[Unit] = macro LoggerMacro.namedEvent
 }
 
 object LoggerMacro {
