@@ -6,7 +6,6 @@ import org.typelevel.log4cats.experimental.context.{ContextSource, LogContext}
 import org.slf4j.{Logger, MDC, Marker}
 import org.slf4j.event.{KeyValuePair, Level => JLevel}
 import org.typelevel.log4cats.experimental.{Body, Fields, Level, LogOptions, Mdc, RecordWriter}
-import org.typelevel.log4cats.experimental.internal.AccumulatingRecordWriter
 import scala.collection.JavaConverters._
 
 private[experimental] final class Slf4jLogger[F[_]](
@@ -33,7 +32,7 @@ private[experimental] final class Slf4jLogger[F[_]](
     accepted.flatMap {
       case None => F.unit
       case Some(ambient) =>
-        F.delay(AccumulatingRecordWriter.capture(write)).flatMap { record =>
+        F.delay(RecordWriter.capture(write)).flatMap { record =>
           prepare(
             level,
             eventName,

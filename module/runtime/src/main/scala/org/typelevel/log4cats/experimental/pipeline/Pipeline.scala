@@ -6,7 +6,6 @@ import cats.effect.std.Console
 import org.typelevel.log4cats.experimental.backend.{Backend, BoundBackend, CapturedEvent, Delivery, EventMeta}
 import org.typelevel.log4cats.experimental.context.{ContextSource, LogContext}
 import org.typelevel.log4cats.experimental.pipeline.internal.{AsyncDeliveryQueue, RecordPreparer}
-import org.typelevel.log4cats.experimental.internal.AccumulatingRecordWriter
 import org.typelevel.log4cats.experimental.{Fields, Level, LogOptions, LoggerFactory, Mdc, RecordWriter, Scope}
 import scala.concurrent.duration._
 
@@ -283,7 +282,7 @@ object Pipeline {
           deliveries <-
             if (accepted.isEmpty) F.pure(Map.empty[Int, Delivery[F]])
             else
-              F.delay(AccumulatingRecordWriter.capture(write)).flatMap { payload =>
+              F.delay(RecordWriter.capture(write)).flatMap { payload =>
                 accepted
                   .traverse { case (output, index, captured) =>
                     val ambient = (Vector(root) ++ output.config.sources.map(s => contexts(s)))

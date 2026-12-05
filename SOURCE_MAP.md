@@ -9,7 +9,7 @@ uses the optional runtime to send records to SLF4J and OTel with different level
 
 | Module | Responsibility |
 | --- | --- |
-| `core` | Logger/factory API, events, MDC and structured field sources, encoding, reference values, and internal record capture. Uses Cats and cats-mtl; cats-effect is a test dependency only. |
+| `core` | Logger/factory API, events, MDC and structured field sources, encoding, reference values, and public record capture. Uses Cats and cats-mtl; cats-effect is a test dependency only. |
 | `slf4j` | Direct SLF4J factory, encoding, and emission. Depends on core. |
 | `otel` | Direct otel4s factory, encoding, telemetry context capture, and emission. Depends on core. |
 | `runtime` | Pipelines, backend contracts, context scoping helpers, queues, prepared delivery, and console output. Depends on core. |
@@ -19,7 +19,7 @@ uses the optional runtime to send records to SLF4J and OTel with different level
 | `example`, `runtime-example` | Direct SLF4J usage and runtime examples, respectively. |
 
 All packages start with `org.typelevel.log4cats.experimental`. Core contains the root API (including
-`Body`), `encoding`, `value.Value`, `context.ContextSource`, and `internal` record capture.
+`Body` and `Record`), `encoding`, `value.Value`, `context.ContextSource`, and an internal record collector.
 Runtime adds `backend`, context scoping helpers, `pipeline`, `pipeline.internal`, `console`, and
 `value.ValueBackend`.
 
@@ -200,7 +200,7 @@ minimum-level and metadata filters
 If all outputs fail the minimum-level or metadata filters, the runtime reads no clock or context
 and skips the callback. Field filters run after the callback because they need its fields.
 
-`AccumulatingRecordWriter.capture` creates `RecordData`. `CapturedEvent` adds metadata and merged
+`RecordWriter.capture` creates `Record`. `CapturedEvent` adds metadata and merged
 MDC/structured fields for one output. Neither `CapturedEvent` nor `EncodedEvent` holds native context.
 `BoundBackend.Context` is an associated type: `capture` returns it, and `accepts` and `prepare`
 consume it. Stateless backends use `Unit`; OTel uses its native `Ctx`.
