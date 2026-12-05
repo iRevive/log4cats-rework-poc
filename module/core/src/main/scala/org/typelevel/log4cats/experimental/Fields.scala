@@ -1,6 +1,6 @@
 package org.typelevel.log4cats.experimental
 
-import org.typelevel.log4cats.experimental.encoding.{FieldSink, ValueEncoding}
+import org.typelevel.log4cats.experimental.encoding.{Encoder, FieldSink, ValueEncoding}
 
 final class Fields private (private val entries: Vector[Field]) {
   def ++(other: Fields): Fields =
@@ -22,9 +22,15 @@ final class Fields private (private val entries: Vector[Field]) {
 }
 
 object Fields {
-  val empty: Fields                                     = new Fields(Vector.empty)
-  def apply(fields: Field*): Fields                     = from(fields.toVector)
+  val empty: Fields = new Fields(Vector.empty)
+
+  def apply(fields: Field*): Fields = from(fields.toVector)
+
+  def fromMap[A: Encoder](fields: Map[String, A]): Fields =
+    from(fields.iterator.map { case (name, value) => Field(name, value) }.toVector)
+
   def omit(omitField: Boolean, field: => Field): Fields = if (omitField) empty else Fields(field)
+
   private[experimental] def from(fields: Vector[Field]): Fields = {
     val winners = scala.collection.mutable.LinkedHashMap.empty[String, Field]
     fields.foreach { f =>
