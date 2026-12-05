@@ -78,19 +78,6 @@ private[experimental] trait LoggerMacro[F[_]] {
       }
     )
 
-  inline final def fatal(inline message: String): F[Unit] =
-    log(Level.Fatal, LogOptions(), writer => writer.body[String](message)(Encoder.stringEncoder))
-
-  inline final def fatal(inline message: String, cause: Throwable): F[Unit] =
-    log(
-      Level.Fatal,
-      LogOptions(),
-      writer => {
-        writer.body[String](message)(Encoder.stringEncoder)
-        writer.cause(cause)
-      }
-    )
-
   inline final def traceEvent(inline event: Event): F[Unit] =
     logEvent(Level.Trace)(event)
 
@@ -120,11 +107,5 @@ private[experimental] trait LoggerMacro[F[_]] {
 
   inline final def errorEvent(name: String)(inline event: Event): F[Unit] =
     log(Level.Error, LogOptions(Some(name)), writer => event.writeTo(writer))
-
-  inline final def fatalEvent(inline event: Event): F[Unit] =
-    logEvent(Level.Fatal)(event)
-
-  inline final def fatalEvent(name: String)(inline event: Event): F[Unit] =
-    log(Level.Fatal, LogOptions(Some(name)), writer => event.writeTo(writer))
 
 }

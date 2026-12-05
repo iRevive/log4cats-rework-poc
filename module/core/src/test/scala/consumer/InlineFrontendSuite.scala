@@ -57,41 +57,37 @@ final class InlineFrontendSuite extends CatsEffectSuite {
       logger.info("info"),
       logger.warn("warn"),
       logger.error("error"),
-      logger.fatal("fatal"),
       logger.traceEvent(Event.message("trace")),
       logger.debugEvent(Event.message("debug")),
       logger.infoEvent(Event.message("info")),
       logger.warnEvent(Event.message("warn")),
       logger.errorEvent(Event.message("error")),
-      logger.fatalEvent(Event.message("fatal")),
       logger.trace("trace", cause),
       logger.debug("debug", cause),
       logger.info("info", cause),
       logger.warn("warn", cause),
       logger.error("error", cause),
-      logger.fatal("fatal", cause),
       logger.traceEvent("trace.event")(Event.message("trace")),
       logger.debugEvent("debug.event")(Event.message("debug")),
       logger.infoEvent("info.event")(Event.message("info")),
       logger.warnEvent("warn.event")(Event.message("warn")),
-      logger.errorEvent("error.event")(Event.message("error")),
-      logger.fatalEvent("fatal.event")(Event.message("fatal"))
+      logger.errorEvent("error.event")(Event.message("error"))
     )
     calls.foldLeft(IO.unit)(_ *> _).map { _ =>
       val expected =
-        Vector(Level.Trace, Level.Debug, Level.Info, Level.Warn, Level.Error, Level.Fatal)
+        Vector(Level.Trace, Level.Debug, Level.Info, Level.Warn, Level.Error)
       assertEquals(levels, Vector.fill(4)(expected).flatten)
       assertEquals(
         names,
-        Vector.fill[Option[String]](18)(None) ++ Vector("trace", "debug", "info", "warn", "error", "fatal")
+        Vector.fill[Option[String]](15)(None) ++ Vector("trace", "debug", "info", "warn", "error")
           .map(name => Some(name + ".event"))
       )
-      assertEquals(writer.causes, Vector.fill(6)(cause))
-      assertEquals(writer.bodies.size, 24)
-      val expectedWrites = Vector.fill(6)("body") ++
-        Vector.fill(6)(Vector("body", "fields")).flatten ++
-        Vector.fill(6)(Vector("body", "cause")).flatten ++
-        Vector.fill(6)(Vector("body", "fields")).flatten
+      assertEquals(writer.causes, Vector.fill(5)(cause))
+      assertEquals(writer.bodies.size, 20)
+      val expectedWrites = Vector.fill(5)("body") ++
+        Vector.fill(5)(Vector("body", "fields")).flatten ++
+        Vector.fill(5)(Vector("body", "cause")).flatten ++
+        Vector.fill(5)(Vector("body", "fields")).flatten
       assertEquals(writer.writes, expectedWrites)
     }
   }

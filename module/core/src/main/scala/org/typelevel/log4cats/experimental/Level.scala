@@ -8,5 +8,4 @@ object Level {
   case object Info  extends Level(20)
   case object Warn  extends Level(30)
   case object Error extends Level(40)
-  case object Fatal extends Level(50)
 }

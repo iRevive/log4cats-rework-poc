@@ -133,7 +133,6 @@ private[experimental] final class OtelLogger[F[_], Ctx](
     case Level.Info  => Severity.info
     case Level.Warn  => Severity.warn
     case Level.Error => Severity.error
-    case Level.Fatal => Severity.fatal
   }
 
   private def severityText(level: Level): String = level match {
@@ -142,7 +141,6 @@ private[experimental] final class OtelLogger[F[_], Ctx](
     case Level.Info  => "INFO"
     case Level.Warn  => "WARN"
     case Level.Error => "ERROR"
-    case Level.Fatal => "FATAL"
   }
 
   private def exceptionAttributes(error: Throwable): Seq[Attribute[String]] = {

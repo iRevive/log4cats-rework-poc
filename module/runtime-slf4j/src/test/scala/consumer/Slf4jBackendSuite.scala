@@ -43,7 +43,7 @@ final class Slf4jBackendSuite extends CatsEffectSuite {
           byClass <- factory.fromClass(classOf[String])
           _ <- named.trace("trace") *> named.debug("debug") *> named.info("literal {} message") *>
             named.warn("warn") *> named.error("failed", failure) *>
-            named.fatal("fatal") *> byClass.info("class")
+            byClass.info("class")
         } yield {
           val events = appender.events.iterator.asScala.toVector
           assertEquals(
@@ -54,11 +54,10 @@ final class Slf4jBackendSuite extends CatsEffectSuite {
               LogbackLevel.INFO,
               LogbackLevel.WARN,
               LogbackLevel.ERROR,
-              LogbackLevel.ERROR,
               LogbackLevel.INFO
             )
           )
-          assertEquals(events.take(6).map(_.getLoggerName), Vector.fill(6)("checkout"))
+          assertEquals(events.take(5).map(_.getLoggerName), Vector.fill(5)("checkout"))
           assertEquals(events.last.getLoggerName, classOf[String].getName)
           assertEquals(events(2).getMessage, "literal {} message")
           assertEquals(events(2).getFormattedMessage, "literal {} message")
